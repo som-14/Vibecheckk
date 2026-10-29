@@ -1,4 +1,4 @@
-// Plain-English description: Login page providing authentication form; validates credentials and stores JWT in sessionStorage.
+// Plain-English description: Login page providing a clean, friendly authentication card with email and password fields.
 
 import { useState } from "react";
 import { useRouter } from "next/router";
@@ -27,59 +27,67 @@ export default function LoginPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.detail || "Login failed. Please check credentials.");
+        throw new Error("We couldn't sign you in. Please check your email and password.");
       }
 
-      // Store JWT token in sessionStorage
       if (typeof window !== "undefined") {
         sessionStorage.setItem("vibecheck_token", data.access_token);
       }
 
       router.push("/upload");
     } catch (err) {
-      setError(err.message);
+      setError(err.message || "We ran into an issue connecting. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div>
-      <h3>Creator Login</h3>
-      <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-        <div>
-          <label style={{ display: "block", marginBottom: "4px" }}>Email:</label>
+    <div className="card-3d" style={{ textAlign: "center" }}>
+      <span className="brand-mark">VibeCheck</span>
+      <p className="brand-subtitle">Check your video's vibe before you post</p>
+
+      {error && (
+        <div className="alert-polite" role="alert">
+          {error}
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column" }}>
+        <div className="input-group">
+          <label htmlFor="login-email" className="input-label">
+            Email
+          </label>
           <input
+            id="login-email"
             type="email"
+            className="input-field"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
-            style={{ width: "100%", padding: "8px" }}
+            autoComplete="email"
           />
         </div>
 
-        <div>
-          <label style={{ display: "block", marginBottom: "4px" }}>Password:</label>
+        <div className="input-group" style={{ marginBottom: "28px" }}>
+          <label htmlFor="login-password" className="input-label">
+            Password
+          </label>
           <input
+            id="login-password"
             type="password"
+            className="input-field"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            style={{ width: "100%", padding: "8px" }}
+            autoComplete="current-password"
           />
         </div>
 
-        {error && (
-          <div style={{ color: "red", padding: "8px", border: "1px solid red" }}>
-            {error}
-          </div>
-        )}
-
-        <button type="submit" disabled={loading} style={{ padding: "10px", cursor: "pointer" }}>
-          {loading ? "Logging in..." : "Login"}
+        <button type="submit" className="btn-primary-3d" disabled={loading}>
+          {loading ? "Signing in..." : "Check in"}
         </button>
       </form>
     </div>
   );
 }
-

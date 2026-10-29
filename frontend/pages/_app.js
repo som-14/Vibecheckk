@@ -1,15 +1,14 @@
-// Plain-English description: Root application component wrapping all pages with standard layout and basic styling.
+// Plain-English description: Root application component that loads the shared theme stylesheet and provides the ambient 3D layout canvas for all screens.
+
+import "../styles/theme.css";
 
 export default function App({ Component, pageProps }) {
   return (
-    <div style={{ maxWidth: "700px", margin: "40px auto", fontFamily: "sans-serif", padding: "0 20px" }}>
-      <header style={{ borderBottom: "1px solid #ccc", paddingBottom: "10px", marginBottom: "20px" }}>
-        <h2>VibeCheck: Multimodal Virality Engine</h2>
-      </header>
-      <main>
+    <div className="ambient-canvas">
+      <div className="ambient-blob" aria-hidden="true" />
+      <main className="content-wrapper">
         <Component {...pageProps} />
       </main>
     </div>
   );
 }
-
