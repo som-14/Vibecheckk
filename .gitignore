@@ -46,6 +46,7 @@ pnpm-debug.log*
 # Database & Storage
 pgdata/
 *.sqlite3
+*.db
 backend/storage/*.mp4
 !backend/storage/.gitkeep
 

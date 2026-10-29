@@ -1,5 +1,9 @@
 # Plain-English description: Initializes a local SQLite database with tables, triggers, and seed data for local API and frontend testing.
 
+import sys
+import os
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
 from sqlalchemy import create_engine, text
 from backend.database import Base
 from backend.models import User, TargetPersona
