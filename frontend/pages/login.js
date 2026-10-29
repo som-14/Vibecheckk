@@ -1,4 +1,4 @@
-// Plain-English description: Login page providing a clean, friendly authentication card with email and password fields.
+// Plain-English description: Login page providing a clean authentication card with email and password fields.
 
 import { useState } from "react";
 import { useRouter } from "next/router";
@@ -32,60 +32,70 @@ export default function LoginPage() {
 
       if (typeof window !== "undefined") {
         sessionStorage.setItem("vibecheck_token", data.access_token);
+        sessionStorage.setItem("vibecheck_email", email);
       }
 
-      router.push("/upload");
+      router.push("/");
     } catch (err) {
-      setError(err.message || "We ran into an issue connecting. Please try again.");
+      setError(err.message || "We couldn't sign you in. Please check your credentials.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="card-3d" style={{ textAlign: "center" }}>
-      <span className="brand-mark">VibeCheck</span>
-      <p className="brand-subtitle">Check your video's vibe before you post</p>
+    <div style={{ maxWidth: "440px", width: "100%", textAlign: "center", background: "var(--bg-card)", border: "1px solid var(--border-card)", borderRadius: "var(--radius-xl)", padding: "40px 32px", boxShadow: "var(--shadow-card)" }}>
+      <span className="brand-wordmark" style={{ fontSize: "30px", marginBottom: "8px", display: "inline-block" }}>
+        VibeCheck
+      </span>
+      <p style={{ color: "var(--text-muted)", fontSize: "16px", marginBottom: "28px" }}>
+        Check your video's vibe before you post
+      </p>
 
       {error && (
-        <div className="alert-polite" role="alert">
+        <div style={{ background: "#fef2f2", border: "1px solid #fecaca", color: "#991b1b", padding: "12px", borderRadius: "var(--radius-sm)", fontSize: "14px", marginBottom: "20px", textAlign: "left" }} role="alert">
           {error}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column" }}>
-        <div className="input-group">
-          <label htmlFor="login-email" className="input-label">
+      <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+        <div style={{ textAlign: "left" }}>
+          <label htmlFor="login-email" style={{ display: "block", fontSize: "13px", fontWeight: "600", color: "var(--text-muted)", marginBottom: "6px" }}>
             Email
           </label>
           <input
             id="login-email"
             type="email"
-            className="input-field"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
             autoComplete="email"
+            style={{ width: "100%", padding: "12px 14px", border: "1px solid var(--border-subtle)", borderRadius: "var(--radius-sm)", fontSize: "15px", background: "var(--bg-input)", color: "var(--text-main)" }}
           />
         </div>
 
-        <div className="input-group" style={{ marginBottom: "28px" }}>
-          <label htmlFor="login-password" className="input-label">
+        <div style={{ textAlign: "left", marginBottom: "10px" }}>
+          <label htmlFor="login-password" style={{ display: "block", fontSize: "13px", fontWeight: "600", color: "var(--text-muted)", marginBottom: "6px" }}>
             Password
           </label>
           <input
             id="login-password"
             type="password"
-            className="input-field"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
             autoComplete="current-password"
+            style={{ width: "100%", padding: "12px 14px", border: "1px solid var(--border-subtle)", borderRadius: "var(--radius-sm)", fontSize: "15px", background: "var(--bg-input)", color: "var(--text-main)" }}
           />
         </div>
 
-        <button type="submit" className="btn-primary-3d" disabled={loading}>
-          {loading ? "Signing in..." : "Check in"}
+        <button
+          type="submit"
+          className="btn-primary"
+          disabled={loading}
+          style={{ width: "100%", justifyContent: "center", padding: "14px", fontSize: "16px" }}
+        >
+          {loading ? "Signing in..." : "Sign in"}
         </button>
       </form>
     </div>

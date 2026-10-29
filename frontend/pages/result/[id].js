@@ -1,7 +1,9 @@
-// Plain-English description: Video analysis result page with a hero 3D score orb, progressive disclosure breakdown, and accessible collapsible critique cards.
+// Plain-English description: Video analysis results page styled like a search results interface with search feedback filtering, Overview/Feedback/Audience tabs, sticky knowledge panel, and browser history saving.
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/router";
+import ScoreOrb from "../../components/ScoreOrb";
+import ResultCard from "../../components/ResultCard";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -12,8 +14,8 @@ export default function ResultPage() {
   const [analysis, setAnalysis] = useState(null);
   const [status, setStatus] = useState("PROCESSING");
   const [error, setError] = useState("");
-  const [showBreakdown, setShowBreakdown] = useState(false);
-  const [expandedCritiques, setExpandedCritiques] = useState({});
+  const [activeTab, setActiveTab] = useState("overview"); // 'overview' | 'feedback' | 'audience'
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     if (!id) return;
@@ -29,9 +31,7 @@ export default function ResultPage() {
     const fetchAnalysis = async () => {
       try {
         const response = await fetch(`${API_BASE_URL}/api/v1/analysis/${id}`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          headers: { Authorization: `Bearer ${token}` },
         });
 
         if (response.status === 403) {
@@ -50,6 +50,23 @@ export default function ResultPage() {
           if (data.status === "COMPLETED") {
             setAnalysis(data);
             setStatus("COMPLETED");
+
+            // Save completed check to localStorage history
+            if (typeof window !== "undefined") {
+              try {
+                const history = JSON.parse(localStorage.getItem("vibecheck_history") || "[]");
+                if (!history.some((item) => item.video_id === id)) {
+                  const fileName = sessionStorage.getItem("last_uploaded_filename") || "Short video.mp4";
+                  const score = data.virality_score;
+                  const verdict = score >= 70 ? "High potential" : score >= 40 ? "Solid start" : "Needs work";
+                  const date = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+                  const newEntry = { video_id: id, file_name: fileName, score, verdict, date };
+                  localStorage.setItem("vibecheck_history", JSON.stringify([newEntry, ...history]));
+                }
+              } catch (e) {
+                console.error("Could not write history:", e);
+              }
+            }
           } else {
             setStatus("PROCESSING");
           }
@@ -76,177 +93,236 @@ export default function ResultPage() {
     };
   }, [id, status, router]);
 
-  // Map classification to friendly wording
-  const getFriendlyVerdict = (classification, score) => {
-    if (classification === "VIRAL" || score >= 70) {
-      return { label: "High potential", className: "verdict-viral" };
-    }
-    if (classification === "AVERAGE" || (score >= 40 && score < 70)) {
-      return { label: "Solid start", className: "verdict-average" };
-    }
-    return { label: "Needs work", className: "verdict-low" };
+  const getVerdictInfo = (score) => {
+    if (score >= 70) return { label: "High potential", className: "verdict-high" };
+    if (score >= 40) return { label: "Solid start", className: "verdict-solid" };
+    return { label: "Needs work", className: "verdict-work" };
   };
 
-  // Find the top tip (first CRITICAL critique, or first critique)
   const getTopTip = (critiques) => {
     if (!critiques || critiques.length === 0) return null;
-    const criticalCritique = critiques.find((c) => c.priority === "CRITICAL");
-    return criticalCritique || critiques[0];
+    const critical = critiques.find((c) => c.priority === "CRITICAL");
+    return critical || critiques[0];
   };
 
-  const toggleCritique = (critiqueId) => {
-    setExpandedCritiques((prev) => ({
-      ...prev,
-      [critiqueId]: !prev[critiqueId],
-    }));
-  };
-
-  const verdict = analysis ? getFriendlyVerdict(analysis.classification, analysis.virality_score) : null;
+  const verdict = analysis ? getVerdictInfo(analysis.virality_score) : null;
   const topTip = analysis ? getTopTip(analysis.critiques) : null;
   const fitPercentage = analysis ? Math.round(Number(analysis.audience_fit_score || 0) * 100) : 0;
 
-  return (
-    <div className="card-3d" style={{ textAlign: "center" }}>
-      <span className="brand-mark">VibeCheck</span>
+  // Filter critiques by user search query in Feedback tab
+  const filteredCritiques = (analysis && analysis.critiques)
+    ? analysis.critiques.filter((c) => {
+        if (!searchQuery.trim()) return true;
+        const q = searchQuery.toLowerCase();
+        return (
+          c.agent_role.toLowerCase().includes(q) ||
+          c.feedback_text.toLowerCase().includes(q) ||
+          c.priority.toLowerCase().includes(q)
+        );
+      })
+    : [];
 
+  return (
+    <div>
+      {/* Top Search Area & Tabs */}
+      <div className="results-header">
+        <div className="results-search-row">
+          <span className="brand-wordmark" style={{ fontSize: "20px" }}>
+            VibeCheck Results
+          </span>
+
+          <input
+            type="search"
+            className="results-search-input"
+            placeholder="Search your feedback"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              if (activeTab === "overview" && e.target.value.trim()) {
+                setActiveTab("feedback");
+              }
+            }}
+            aria-label="Search feedback"
+          />
+        </div>
+
+        {/* Search Engine Tabs */}
+        <div className="results-tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "overview"}
+            className={`tab-btn ${activeTab === "overview" ? "active" : ""}`}
+            onClick={() => setActiveTab("overview")}
+          >
+            Overview
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "feedback"}
+            className={`tab-btn ${activeTab === "feedback" ? "active" : ""}`}
+            onClick={() => setActiveTab("feedback")}
+          >
+            Feedback {analysis ? `(${analysis.critiques?.length || 0})` : ""}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "audience"}
+            className={`tab-btn ${activeTab === "audience" ? "active" : ""}`}
+            onClick={() => setActiveTab("audience")}
+          >
+            Audience
+          </button>
+        </div>
+      </div>
+
+      {/* Error State */}
       {error && (
-        <div className="alert-polite" role="alert">
+        <div style={{ background: "#fef2f2", border: "1px solid #fecaca", color: "#991b1b", padding: "14px 18px", borderRadius: "var(--radius-sm)", marginBottom: "20px" }} role="alert">
           {error}
         </div>
       )}
 
-      {/* STATE A: Processing / Loading */}
+      {/* State 1: Processing */}
       {status === "PROCESSING" && !error && (
-        <div className="orb-container" style={{ padding: "20px 0" }}>
-          <div className="processing-orb" aria-hidden="true">
-            ✨
-          </div>
-          <h2 style={{ fontSize: "20px", fontWeight: "600", marginTop: "24px", color: "var(--text-main)" }}>
+        <div style={{ textAlign: "center", padding: "60px 20px" }}>
+          <ScoreOrb isProcessing={true} />
+          <h2 style={{ fontSize: "22px", fontWeight: "600", marginTop: "24px", color: "var(--text-main)" }}>
             Reading your video...
           </h2>
-          <p style={{ fontSize: "14px", color: "var(--text-muted)", marginTop: "6px" }}>
-            Analyzing hook, pacing, and audience engagement
+          <p style={{ color: "var(--text-muted)", fontSize: "15px", marginTop: "8px" }}>
+            Evaluating hook pacing, visual transitions, and audience retention
           </p>
         </div>
       )}
 
-      {/* STATE B: Completed Result */}
+      {/* State 2: Completed Result */}
       {status === "COMPLETED" && analysis && (
         <div>
-          {/* Single Hero Element: Score Orb */}
-          <div className="orb-container">
-            <div className="score-orb" aria-label={`Viral potential score: ${analysis.virality_score} out of 100`}>
-              <div className="score-number">{analysis.virality_score}</div>
-              <div className="score-label">Viral potential</div>
-            </div>
+          {/* TAB A: Overview */}
+          {activeTab === "overview" && (
+            <div className="results-grid">
+              {/* Left Column: Top Tip & Quick Action */}
+              <div>
+                <h3 style={{ fontSize: "20px", fontWeight: "600", marginBottom: "16px" }}>
+                  Key Findings
+                </h3>
 
-            {/* Friendly verdict pill */}
-            {verdict && (
-              <div className={`verdict-badge ${verdict.className}`}>
-                {verdict.label}
-              </div>
-            )}
-          </div>
-
-          {/* Top Tip Card */}
-          {topTip && (
-            <div className="top-tip-card">
-              <div className="top-tip-header">
-                <span aria-hidden="true">💡</span>
-                <span>Top tip &bull; {topTip.agent_role}</span>
-              </div>
-              <p className="top-tip-text">{topTip.feedback_text}</p>
-            </div>
-          )}
-
-          {/* Single primary action to expand details */}
-          <div style={{ marginBottom: "20px" }}>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => setShowBreakdown(!showBreakdown)}
-              aria-expanded={showBreakdown}
-              aria-controls="breakdown-details"
-              style={{ width: "100%", padding: "14px" }}
-            >
-              <span>{showBreakdown ? "▾ Hide breakdown" : "▸ See the full breakdown"}</span>
-            </button>
-          </div>
-
-          {/* Collapsible Breakdown Details */}
-          {showBreakdown && (
-            <div id="breakdown-details" style={{ textAlign: "left", marginBottom: "24px" }}>
-              {/* Section 1: Audience Fit */}
-              <div className="fit-container">
-                <div className="fit-label-row">
-                  <span style={{ color: "var(--text-main)" }}>Audience fit</span>
-                  <span style={{ color: "var(--accent-start)" }}>{fitPercentage}%</span>
-                </div>
-                <div className="fit-bar-bg" role="progressbar" aria-valuenow={fitPercentage} aria-valuemin={0} aria-valuemax={100}>
-                  <div className="fit-bar-fill" style={{ width: `${fitPercentage}%` }} />
-                </div>
-              </div>
-
-              {/* Section 2: Feedback Critiques */}
-              <div style={{ marginTop: "16px" }}>
-                <div style={{ fontSize: "14px", fontWeight: "600", color: "var(--text-muted)", marginBottom: "10px" }}>
-                  Feedback
-                </div>
-
-                {analysis.critiques && analysis.critiques.map((critique) => {
-                  const isExpanded = !!expandedCritiques[critique.critique_id];
-                  const dotClass =
-                    critique.priority === "CRITICAL"
-                      ? "priority-critical"
-                      : critique.priority === "MEDIUM"
-                      ? "priority-medium"
-                      : "priority-info";
-
-                  return (
-                    <div key={critique.critique_id} className="critique-item">
-                      <button
-                        type="button"
-                        className="critique-row-header"
-                        onClick={() => toggleCritique(critique.critique_id)}
-                        aria-expanded={isExpanded}
-                      >
-                        <div className="critique-row-left">
-                          <span className={`priority-dot ${dotClass}`} aria-hidden="true" />
-                          <span>{critique.agent_role}</span>
-                        </div>
-                        <span style={{ color: "var(--text-light)", fontSize: "12px" }}>
-                          {isExpanded ? "▾" : "▸"}
-                        </span>
-                      </button>
-
-                      {isExpanded && (
-                        <div className="critique-row-body">
-                          {critique.timestamp_marker !== null && (
-                            <div className="critique-marker">
-                              At second {critique.timestamp_marker}
-                            </div>
-                          )}
-                          <p>{critique.feedback_text}</p>
-                        </div>
-                      )}
+                {topTip && (
+                  <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-card)", borderLeft: "4px solid var(--accent)", borderRadius: "var(--radius-md)", padding: "20px", marginBottom: "20px", boxShadow: "var(--shadow-sm)" }}>
+                    <div style={{ fontSize: "13px", fontWeight: "600", textTransform: "uppercase", color: "var(--accent)", letterSpacing: "0.04em", marginBottom: "6px" }}>
+                      Top tip &bull; {topTip.agent_role}
                     </div>
-                  );
-                })}
+                    <p style={{ fontSize: "16px", color: "var(--text-main)", lineHeight: 1.5, margin: 0 }}>
+                      {topTip.feedback_text}
+                    </p>
+                  </div>
+                )}
+
+                <div style={{ background: "var(--bg-subtle)", border: "1px solid var(--border-card)", borderRadius: "var(--radius-md)", padding: "18px", marginBottom: "20px" }}>
+                  <div style={{ fontWeight: "600", fontSize: "15px", marginBottom: "6px" }}>
+                    Multi-Agent Critique Summary
+                  </div>
+                  <p style={{ fontSize: "14px", color: "var(--text-muted)", margin: 0, lineHeight: 1.5 }}>
+                    {analysis.critiques?.length || 0} agents evaluated your video hook, persona alignment, and audio balance. Click the <strong>Feedback</strong> tab above to view full details.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  className="btn-secondary-flat"
+                  onClick={() => setActiveTab("feedback")}
+                  style={{ width: "100%", justifyContent: "center" }}
+                >
+                  View all {analysis.critiques?.length || 0} critiques &rarr;
+                </button>
+              </div>
+
+              {/* Right Column: Google-style Knowledge Panel with Score Orb */}
+              <div className="knowledge-panel">
+                <div style={{ fontSize: "13px", fontWeight: "600", textTransform: "uppercase", color: "var(--text-muted)", letterSpacing: "0.05em", marginBottom: "8px" }}>
+                  Analysis Summary
+                </div>
+
+                <ScoreOrb score={analysis.virality_score} />
+
+                {verdict && (
+                  <div className={`verdict-chip ${verdict.className}`}>
+                    {verdict.label}
+                  </div>
+                )}
+
+                <div style={{ borderTop: "1px solid var(--border-card)", marginTop: "20px", paddingTop: "16px", textAlign: "left" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "14px", marginBottom: "8px" }}>
+                    <span style={{ color: "var(--text-muted)" }}>Audience fit</span>
+                    <span style={{ fontWeight: "600" }}>{fitPercentage}%</span>
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: "14px" }}>
+                    <span style={{ color: "var(--text-muted)" }}>Critiques</span>
+                    <span style={{ fontWeight: "600" }}>{analysis.critiques?.length || 0} items</span>
+                  </div>
+                </div>
               </div>
             </div>
           )}
 
-          {/* Friendly Back Navigation */}
-          <div style={{ marginTop: "16px" }}>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => router.push("/upload")}
-              style={{ width: "100%" }}
-            >
-              Check another video
-            </button>
-          </div>
+          {/* TAB B: Feedback */}
+          {activeTab === "feedback" && (
+            <div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
+                <span style={{ color: "var(--text-muted)", fontSize: "14px" }}>
+                  Showing {filteredCritiques.length} of {analysis.critiques?.length || 0} critiques
+                </span>
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    style={{ background: "none", border: "none", color: "var(--accent)", fontSize: "13px", cursor: "pointer" }}
+                  >
+                    Clear filter
+                  </button>
+                )}
+              </div>
+
+              {filteredCritiques.length > 0 ? (
+                filteredCritiques.map((critique) => (
+                  <ResultCard key={critique.critique_id} critique={critique} />
+                ))
+              ) : (
+                <div style={{ textAlign: "center", padding: "40px", border: "1px dashed var(--border-subtle)", borderRadius: "var(--radius-md)" }}>
+                  <p style={{ color: "var(--text-muted)", fontSize: "15px", margin: 0 }}>
+                    No feedback matches your search.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB C: Audience */}
+          {activeTab === "audience" && (
+            <div style={{ maxWidth: "600px" }}>
+              <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-card)", borderRadius: "var(--radius-md)", padding: "24px", boxShadow: "var(--shadow-sm)" }}>
+                <h3 style={{ fontSize: "18px", fontWeight: "600", marginBottom: "16px" }}>
+                  Audience Alignment Fit
+                </h3>
+
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+                  <span style={{ fontSize: "15px", color: "var(--text-main)" }}>Estimated Fit Score</span>
+                  <span style={{ fontSize: "18px", fontWeight: "600", color: "var(--accent)" }}>{fitPercentage}%</span>
+                </div>
+
+                <div style={{ width: "100%", height: "12px", background: "var(--bg-input)", borderRadius: "var(--radius-full)", overflow: "hidden", marginBottom: "16px" }} role="progressbar" aria-valuenow={fitPercentage} aria-valuemin={0} aria-valuemax={100}>
+                  <div style={{ width: `${fitPercentage}%`, height: "100%", background: "var(--accent-gradient)", borderRadius: "var(--radius-full)", transition: "width 0.4s ease" }} />
+                </div>
+
+                <p style={{ fontSize: "15px", color: "var(--text-muted)", lineHeight: 1.5, margin: 0 }}>
+                  Your video demonstrates an estimated {fitPercentage}% demographic and tone alignment with your selected target audience persona.
+                </p>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
