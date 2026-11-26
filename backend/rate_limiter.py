@@ -15,6 +15,10 @@ class IPRateLimiterMiddleware(BaseHTTPMiddleware):
         self.lock = Lock()
 
     async def dispatch(self, request, call_next):
+        # Exclude CORS preflight OPTIONS requests from rate limiting
+        if request.method == "OPTIONS":
+            return await call_next(request)
+
         # Determine client IP from headers or client object
         client_ip = request.headers.get("x-forwarded-for")
         if client_ip:
