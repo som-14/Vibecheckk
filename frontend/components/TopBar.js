@@ -1,18 +1,21 @@
-// Plain-English description: Shared top navigation bar displaying the brand wordmark, page links, and an avatar dropdown with account email and sign out.
+// Plain-English description: Shared top navigation bar displaying the brand wordmark, page links, and an avatar dropdown with account email, theme toggle, and sign out.
 
 import { useState, useEffect, useRef } from "react";
-import Link from "next/router";
 import { useRouter } from "next/router";
 
 export default function TopBar() {
   const router = useRouter();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [userEmail, setUserEmail] = useState("creator@vibecheck.test");
+  const [currentTheme, setCurrentTheme] = useState("light");
   const dropdownRef = useRef(null);
 
   useEffect(() => {
-    // Read email or token info if available
+    // Read saved theme and email
     if (typeof window !== "undefined") {
+      const savedTheme = localStorage.getItem("vibecheck_theme") || "light";
+      setCurrentTheme(savedTheme);
+
       const storedEmail = sessionStorage.getItem("vibecheck_email");
       if (storedEmail) setUserEmail(storedEmail);
     }
@@ -36,6 +39,15 @@ export default function TopBar() {
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, []);
+
+  const handleToggleTheme = () => {
+    const nextTheme = currentTheme === "dark" ? "light" : "dark";
+    setCurrentTheme(nextTheme);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("vibecheck_theme", nextTheme);
+      document.documentElement.setAttribute("data-theme", nextTheme);
+    }
+  };
 
   const handleSignOut = () => {
     if (typeof window !== "undefined") {
@@ -101,7 +113,7 @@ export default function TopBar() {
           className="user-avatar-btn"
           onClick={() => setDropdownOpen(!dropdownOpen)}
           aria-expanded={dropdownOpen}
-          aria-label="User account menu"
+          aria-label="User account and settings menu"
         >
           {initial}
         </button>
@@ -110,6 +122,21 @@ export default function TopBar() {
           <div className="avatar-dropdown" role="menu">
             <div className="dropdown-email">{userEmail}</div>
             <div className="dropdown-role">Creator account</div>
+
+            <div className="dropdown-divider" />
+
+            <button
+              type="button"
+              className="dropdown-theme-toggle"
+              onClick={handleToggleTheme}
+              role="menuitem"
+            >
+              <span>Theme</span>
+              <span>{currentTheme === "dark" ? "🌙 Dark" : "☀️ Light"}</span>
+            </button>
+
+            <div className="dropdown-divider" />
+
             <button
               type="button"
               className="dropdown-signout"

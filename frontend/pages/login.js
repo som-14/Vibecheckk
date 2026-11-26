@@ -1,4 +1,4 @@
-// Plain-English description: Login page providing a clean authentication card with email and password fields.
+// Plain-English description: Login page providing an elevated authentication card with deep shadows, gradient branding, and responsive email and password inputs.
 
 import { useState } from "react";
 import { useRouter } from "next/router";
@@ -44,11 +44,11 @@ export default function LoginPage() {
   };
 
   return (
-    <div style={{ maxWidth: "440px", width: "100%", textAlign: "center", background: "var(--bg-card)", border: "1px solid var(--border-card)", borderRadius: "var(--radius-xl)", padding: "40px 32px", boxShadow: "var(--shadow-card)" }}>
-      <span className="brand-wordmark" style={{ fontSize: "30px", marginBottom: "8px", display: "inline-block" }}>
+    <div className="login-card">
+      <span className="brand-wordmark" style={{ fontSize: "34px", marginBottom: "8px", display: "inline-block" }}>
         VibeCheck
       </span>
-      <p style={{ color: "var(--text-muted)", fontSize: "16px", marginBottom: "28px" }}>
+      <p style={{ color: "var(--text-muted)", fontSize: "16px", marginBottom: "30px" }}>
         Check your video's vibe before you post
       </p>
 
@@ -58,7 +58,7 @@ export default function LoginPage() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+      <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
         <div style={{ textAlign: "left" }}>
           <label htmlFor="login-email" style={{ display: "block", fontSize: "13px", fontWeight: "600", color: "var(--text-muted)", marginBottom: "6px" }}>
             Email
@@ -74,7 +74,7 @@ export default function LoginPage() {
           />
         </div>
 
-        <div style={{ textAlign: "left", marginBottom: "10px" }}>
+        <div style={{ textAlign: "left", marginBottom: "8px" }}>
           <label htmlFor="login-password" style={{ display: "block", fontSize: "13px", fontWeight: "600", color: "var(--text-muted)", marginBottom: "6px" }}>
             Password
           </label>

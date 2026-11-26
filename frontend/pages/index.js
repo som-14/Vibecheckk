@@ -1,4 +1,4 @@
-// Plain-English description: Home screen featuring a Google-inspired search layout with a large pill-shaped video drop zone, progressive options popover, and feature explanation chips.
+// Plain-English description: Main Home page featuring an elevated Google-inspired layout with gradient hero branding, glowing 3D pill upload bar, interactive option popovers, and a 3D tilted example preview card.
 
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/router";
@@ -44,7 +44,6 @@ export default function Home() {
 
   // Handle file selection and frontend validation
   const handleFileSelection = (selectedFile) => {
-    // BUG FIX: Any error message disappears immediately upon picking a new file
     setError("");
 
     if (!selectedFile) {
@@ -71,7 +70,6 @@ export default function Home() {
   const handleRemoveFile = (e) => {
     e.stopPropagation();
     setFile(null);
-    // Clear any previous error when file is removed
     setError("");
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -130,9 +128,7 @@ export default function Home() {
         throw new Error(data.detail || "We couldn't upload your video. Please try again.");
       }
 
-      // Store file name in sessionStorage to associate with result history
       sessionStorage.setItem("last_uploaded_filename", file.name);
-
       router.push(`/result/${data.video_id}`);
     } catch (err) {
       setError(err.message || "We encountered an issue uploading your video.");
@@ -162,7 +158,7 @@ export default function Home() {
         onChange={(e) => handleFileSelection(e.target.files[0])}
       />
 
-      {/* Main Search-Style Drop Zone Pill */}
+      {/* Main Search-Style Drop Zone Pill with 3-Layer Shadow & Glow */}
       <div style={{ width: "100%", display: "flex", justifyContent: "center", position: "relative" }}>
         <div
           role="button"
@@ -180,9 +176,9 @@ export default function Home() {
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
         >
-          {/* Left Upload Icon */}
-          <div className="search-icon" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          {/* Left Upload Icon Circle */}
+          <div className="search-icon-circle" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
               <polyline points="17 8 12 3 7 8" />
               <line x1="12" y1="3" x2="12" y2="15" />
@@ -205,11 +201,11 @@ export default function Home() {
             </div>
           ) : (
             <div className="search-placeholder">
-              Choose a video or drop it here
+              {isDragOver ? "Drop it here" : "Choose a video or drop it here"}
             </div>
           )}
 
-          {/* Right: Options Button (Gear) */}
+          {/* Right: Options Gear Button */}
           <button
             type="button"
             className="options-toggle-btn"
@@ -235,14 +231,14 @@ export default function Home() {
           <div
             ref={optionsPanelRef}
             className="popover-panel"
-            style={{ top: "64px", width: "100%", maxWidth: "440px" }}
+            style={{ top: "68px", width: "100%", maxWidth: "460px" }}
           >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
               <span style={{ fontWeight: "600", fontSize: "15px" }}>Options (optional)</span>
               <button
                 type="button"
                 onClick={() => setShowOptions(false)}
-                style={{ background: "none", border: "none", cursor: "pointer", fontSize: "16px", color: "var(--text-muted)" }}
+                style={{ background: "none", border: "none", cursor: "pointer", fontSize: "18px", color: "var(--text-muted)" }}
                 aria-label="Close options"
               >
                 &times;
@@ -250,14 +246,14 @@ export default function Home() {
             </div>
 
             <div style={{ marginBottom: "14px" }}>
-              <label htmlFor="persona-select" style={{ display: "block", fontSize: "13px", fontWeight: "600", color: "var(--text-muted)", marginBottom: "4px" }}>
+              <label htmlFor="persona-select" style={{ display: "block", fontSize: "13px", fontWeight: "600", color: "var(--text-muted)", marginBottom: "6px" }}>
                 Target audience
               </label>
               <select
                 id="persona-select"
                 value={personaId}
                 onChange={(e) => setPersonaId(e.target.value)}
-                style={{ width: "100%", padding: "8px 12px", borderRadius: "var(--radius-sm)", border: "1px solid var(--border-subtle)", background: "var(--bg-canvas)", color: "var(--text-main)", fontSize: "14px" }}
+                style={{ width: "100%", padding: "10px 12px", borderRadius: "var(--radius-sm)", border: "1px solid var(--border-subtle)", background: "var(--bg-canvas)", color: "var(--text-main)", fontSize: "14px" }}
               >
                 <option value="1">Gen Z Trendsetters (Ages 14-24)</option>
                 <option value="2">Millennial Techies (Ages 25-40)</option>
@@ -266,7 +262,7 @@ export default function Home() {
             </div>
 
             <div>
-              <label htmlFor="caption-input" style={{ display: "block", fontSize: "13px", fontWeight: "600", color: "var(--text-muted)", marginBottom: "4px" }}>
+              <label htmlFor="caption-input" style={{ display: "block", fontSize: "13px", fontWeight: "600", color: "var(--text-muted)", marginBottom: "6px" }}>
                 Caption or hook
               </label>
               <textarea
@@ -275,16 +271,16 @@ export default function Home() {
                 placeholder="What is your video about?"
                 value={caption}
                 onChange={(e) => setCaption(e.target.value)}
-                style={{ width: "100%", padding: "8px 12px", borderRadius: "var(--radius-sm)", border: "1px solid var(--border-subtle)", background: "var(--bg-canvas)", color: "var(--text-main)", fontSize: "14px", resize: "vertical" }}
+                style={{ width: "100%", padding: "10px 12px", borderRadius: "var(--radius-sm)", border: "1px solid var(--border-subtle)", background: "var(--bg-canvas)", color: "var(--text-main)", fontSize: "14px", resize: "vertical" }}
               />
             </div>
           </div>
         )}
       </div>
 
-      {/* Polite In-line Error Line (Disappears when new file chosen) */}
+      {/* Polite In-line Error Line */}
       {error && (
-        <div className="field-error-line" role="alert">
+        <div className="field-error-line" role="alert" style={{ color: "#ef4444", marginTop: "12px", display: "flex", alignItems: "center", gap: "6px", fontSize: "14px" }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="10" />
             <line x1="12" y1="8" x2="12" y2="12" />
@@ -294,13 +290,15 @@ export default function Home() {
         </div>
       )}
 
-      {/* Buttons Row */}
+      {/* Buttons Row with Depth & Tooltip */}
       <div className="home-btn-row" style={{ position: "relative" }}>
         <button
           type="button"
           className="btn-primary"
           disabled={!file || loading}
           onClick={handleUpload}
+          title={!file ? "Choose a video first" : "Analyze viral potential"}
+          aria-label={!file ? "Choose a video first" : "Check my vibe"}
         >
           {loading ? "Checking..." : "Check my vibe"}
         </button>
@@ -323,14 +321,14 @@ export default function Home() {
           <div
             ref={howItWorksRef}
             className="popover-panel"
-            style={{ top: "54px", width: "320px", left: "50%", transform: "translateX(-50%)" }}
+            style={{ top: "58px", width: "330px", left: "50%", transform: "translateX(-50%)" }}
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
               <span style={{ fontWeight: "600", fontSize: "15px" }}>How it works</span>
               <button
                 type="button"
                 onClick={() => setShowHowItWorks(false)}
-                style={{ background: "none", border: "none", cursor: "pointer", fontSize: "16px", color: "var(--text-muted)" }}
+                style={{ background: "none", border: "none", cursor: "pointer", fontSize: "18px", color: "var(--text-muted)" }}
                 aria-label="Close How it works"
               >
                 &times;
@@ -352,7 +350,7 @@ export default function Home() {
         )}
       </div>
 
-      {/* Feature Explanation Chips Row */}
+      {/* Feature Explanation Chips */}
       <div className="chips-row" style={{ position: "relative" }}>
         <button
           type="button"
@@ -392,7 +390,7 @@ export default function Home() {
         {activeChip && (
           <div
             className="popover-panel"
-            style={{ top: "42px", width: "320px", left: "50%", transform: "translateX(-50%)" }}
+            style={{ top: "46px", width: "330px", left: "50%", transform: "translateX(-50%)" }}
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
               <span style={{ fontWeight: "600", fontSize: "14px", textTransform: "capitalize" }}>
@@ -414,6 +412,23 @@ export default function Home() {
             </p>
           </div>
         )}
+      </div>
+
+      {/* 3D Tilted Static Example Result Preview Card */}
+      <div className="example-preview-card" aria-hidden="true">
+        <span className="example-badge">Example</span>
+
+        <div className="example-orb">
+          <div className="example-orb-val">85</div>
+          <div className="example-orb-lbl">Viral potential</div>
+        </div>
+
+        <div className="example-content">
+          <div className="example-verdict">High potential</div>
+          <div className="example-tip">
+            <strong>Hook Doctor:</strong> 3 quick visual cuts in the first 3 seconds stopped viewer scroll-drop-off.
+          </div>
+        </div>
       </div>
     </div>
   );
