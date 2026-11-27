@@ -15,8 +15,9 @@ class IPRateLimiterMiddleware(BaseHTTPMiddleware):
         self.lock = Lock()
 
     async def dispatch(self, request, call_next):
-        # Exclude CORS preflight OPTIONS requests from rate limiting
-        if request.method == "OPTIONS":
+        # Exclude CORS preflight OPTIONS requests and video analysis polling from rate limiting
+        # Polling is a lightweight status check that should not exhaust the user's rate limit window
+        if request.method == "OPTIONS" or request.url.path.startswith("/api/v1/analysis"):
             return await call_next(request)
 
         # Determine client IP from headers or client object
@@ -37,10 +38,15 @@ class IPRateLimiterMiddleware(BaseHTTPMiddleware):
 
             # Check if threshold is exceeded
             if len(self.request_history[client_ip]) >= self.max_requests:
-                return JSONResponse(
+                resp = JSONResponse(
                     status_code=429,
-                    content={"detail": "Too Many Requests: Rate limit of 10 requests per minute exceeded."}
+                    content={"detail": "Too Many Requests: Rate limit exceeded. Please wait a moment."}
                 )
+                origin = request.headers.get("origin")
+                if origin:
+                    resp.headers["Access-Control-Allow-Origin"] = origin
+                    resp.headers["Access-Control-Allow-Credentials"] = "true"
+                return resp
 
             # Record this request
             self.request_history[client_ip].append(now)

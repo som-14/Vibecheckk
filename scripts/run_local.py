@@ -28,21 +28,43 @@ def background_video_processor():
                 videos = db.query(Video).all()
                 for v in videos:
                     pred = db.query(ViralityPrediction).filter_by(video_id=v.video_id).first()
-                    if not pred:
+                    if not pred and not (v.caption and v.caption.startswith("FAILED:")):
                         print(f"[Worker] Detected pending video {v.video_id}, analyzing...")
                         time.sleep(2)  # Simulate 2-second processing delay
                         res = process_video(str(v.video_id))
-                        print(f"[Worker] Completed analysis for {v.video_id}: Score = {res['virality_score']}")
+                        if res and res.get("status") == "FAILED":
+                            print(f"[Worker] Video {v.video_id} failed: {res.get('error')}")
+                        else:
+                            print(f"[Worker] Completed analysis for {v.video_id}: Score = {res.get('virality_score')}")
             finally:
                 db.close()
         except Exception as e:
             print(f"[Worker] Error in processor loop: {e}")
         time.sleep(1)
 
+def free_ports(ports=(8000, 3000)):
+    """Kills any orphaned processes holding development ports on Windows so startup never fails."""
+    if sys.platform == "win32":
+        for port in ports:
+            try:
+                out = subprocess.check_output(f"netstat -ano | findstr :{port}", shell=True, stderr=subprocess.DEVNULL).decode()
+                for line in out.splitlines():
+                    if "LISTENING" in line:
+                        parts = line.strip().split()
+                        pid = parts[-1]
+                        if pid.isdigit() and int(pid) != os.getpid():
+                            subprocess.run(f"taskkill /F /PID {pid}", shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except Exception:
+                pass
+
 def main():
     print("=" * 65)
     print("VIBECHECK: STARTING LOCAL FULL-STACK ENVIRONMENT")
     print("=" * 65)
+
+    # Free ports 8000 and 3000 if previously occupied
+    free_ports([8000, 3000])
+    time.sleep(1)
 
     # 1. Initialize local SQLite database
     init_db("sqlite:///./vibecheck_dev.db")

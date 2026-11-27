@@ -1,8 +1,8 @@
-# Plain-English description: Tests for the Celery worker logic, including score classification, critique generation, and task retry configuration.
+# Plain-English description: Unit tests for Celery worker task configuration, score classification, and critique generation.
 
 import pytest
 from worker.tasks import classify_virality_score, process_video
-from worker.mock_models import mock_generate_critiques, mock_compute_virality_score
+from worker.analysis import calculate_virality_score, generate_critiques
 
 # 1. Test virality score classification
 def test_score_classification_boundaries():
@@ -21,16 +21,30 @@ def test_score_classification_boundaries():
     assert classify_virality_score(15.0) == "LOW"
     assert classify_virality_score(0.0) == "LOW"
 
-# 2. Test critique generation structure and content
+# 2. Test critique generation structure and content citing real numbers
 def test_critique_generation():
-    critiques = mock_generate_critiques(virality_score=85.0, cut_count=3)
+    dummy_measurements = {
+        "duration_seconds": 15.0,
+        "width": 1080,
+        "height": 1920,
+        "fps": 30.0,
+        "is_vertical": True,
+        "aspect_ratio_str": "9:16 (vertical)",
+        "cut_count": 3,
+        "motion_level": 18.5,
+        "first_frame_brightness": 120.0,
+        "has_audio": True,
+        "mean_volume_db": -18.2
+    }
+    score, breakdown = calculate_virality_score(dummy_measurements)
+    critiques = generate_critiques(dummy_measurements, breakdown)
 
-    # Must generate 2 to 3 critiques
-    assert 2 <= len(critiques) <= 3
+    # Must generate 2 to 4 critiques
+    assert 2 <= len(critiques) <= 4
 
     roles = [c["agent_role"] for c in critiques]
     assert "Hook Doctor" in roles
-    assert "Persona Agent" in roles
+    assert "Format Coach" in roles
 
     valid_priorities = {"CRITICAL", "MEDIUM", "INFO"}
     for critique in critiques:
@@ -39,9 +53,15 @@ def test_critique_generation():
         assert "priority" in critique and critique["priority"] in valid_priorities
         assert "timestamp_marker" in critique
 
+    # Verify critique text cites real numbers
+    hook_critique = next(c for c in critiques if c["agent_role"] == "Hook Doctor")
+    assert "3" in hook_critique["feedback_text"]
+
+    format_critique = next(c for c in critiques if c["agent_role"] == "Format Coach")
+    assert "1080x1920" in format_critique["feedback_text"]
+
 # 3. Test Celery task configuration (retries and name)
 def test_task_configuration():
     assert process_video.name == "process_video"
     assert process_video.max_retries == 3
     assert process_video.default_retry_delay == 5
-

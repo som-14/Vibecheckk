@@ -76,7 +76,7 @@ class ViralityPrediction(Base):
     prediction_id = Column(String(36), primary_key=True, default=generate_uuid)
     video_id = Column(String(36), ForeignKey("videos.video_id", ondelete="CASCADE"), unique=True, nullable=False)
     virality_score = Column(Numeric(5, 2), nullable=False)
-    audience_fit_score = Column(Numeric(5, 2), nullable=False)
+    audience_fit_score = Column(Numeric(5, 2), nullable=True)
     classification = Column(String(20), nullable=False)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
 

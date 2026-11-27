@@ -54,3 +54,7 @@ backend/storage/*.mp4
 .DS_Store
 Thumbs.db
 
+# Temporary test scratch directory
+scratch/
+
+.rocketride/

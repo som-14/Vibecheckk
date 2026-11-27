@@ -29,7 +29,10 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# Configure CORS for frontend origin only
+# Apply rate limiting middleware (10 requests per minute per IP)
+app.add_middleware(IPRateLimiterMiddleware, max_requests=10, window_seconds=60)
+
+# Configure CORS as outermost middleware so all responses receive CORS headers
 FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "http://localhost:3000")
 cors_origins = list(set([FRONTEND_ORIGIN, "http://localhost:3000", "http://127.0.0.1:3000"]))
 app.add_middleware(
@@ -39,9 +42,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Apply rate limiting middleware (10 requests per minute per IP)
-app.add_middleware(IPRateLimiterMiddleware, max_requests=10, window_seconds=60)
 
 # Global exception handler to prevent leaking stack traces or sensitive details
 @app.exception_handler(Exception)
@@ -86,7 +86,7 @@ def login(request: LoginRequest, db: Session = Depends(get_db)):
 @app.post("/api/v1/videos/upload", status_code=status.HTTP_202_ACCEPTED)
 async def upload_video(
     file: UploadFile = File(...),
-    persona_id: int = Form(...),
+    persona_id: Optional[str] = Form(None),
     caption: Optional[str] = Form(None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -107,6 +107,14 @@ async def upload_video(
             detail="File size exceeds the maximum limit of 50MB."
         )
 
+    # Parse optional persona ID (None if omitted or empty)
+    parsed_persona_id = None
+    if persona_id and str(persona_id).strip() and str(persona_id).strip() not in ("0", "none", "null"):
+        try:
+            parsed_persona_id = int(persona_id)
+        except ValueError:
+            parsed_persona_id = None
+
     # Generate unique video ID
     video_id = str(uuid.uuid4())
 
@@ -121,7 +129,7 @@ async def upload_video(
     new_video = Video(
         video_id=video_id,
         user_id=current_user.user_id,
-        persona_id=persona_id,
+        persona_id=parsed_persona_id,
         blob_url=blob_url,
         caption=caption,
         duration_seconds=15  # Default estimated duration
@@ -166,6 +174,13 @@ def get_analysis(
     # Fetch virality prediction record
     prediction = db.query(ViralityPrediction).filter(ViralityPrediction.video_id == id).first()
     if not prediction:
+        if video.caption and video.caption.startswith("FAILED:"):
+            error_msg = video.caption[len("FAILED:"):].strip()
+            return {
+                "video_id": id,
+                "status": "FAILED",
+                "error_message": error_msg
+            }
         return {
             "video_id": id,
             "status": "PROCESSING"
@@ -178,7 +193,8 @@ def get_analysis(
         "video_id": id,
         "status": "COMPLETED",
         "virality_score": float(prediction.virality_score),
-        "audience_fit_score": float(prediction.audience_fit_score),
+        "audience_fit_score": float(prediction.audience_fit_score) if prediction.audience_fit_score is not None else None,
+        "duration_seconds": video.duration_seconds,
         "classification": prediction.classification,
         "critiques": [
             {

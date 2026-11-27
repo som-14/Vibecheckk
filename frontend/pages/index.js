@@ -12,7 +12,7 @@ export default function Home() {
   const howItWorksRef = useRef(null);
 
   const [file, setFile] = useState(null);
-  const [personaId, setPersonaId] = useState("1"); // Preselected default persona
+  const [personaId, setPersonaId] = useState(""); // Default to no specific audience
   const [caption, setCaption] = useState("");
   const [isDragOver, setIsDragOver] = useState(false);
   const [error, setError] = useState("");
@@ -113,7 +113,9 @@ export default function Home() {
     try {
       const formData = new FormData();
       formData.append("file", file);
-      formData.append("persona_id", personaId);
+      if (personaId) {
+        formData.append("persona_id", personaId);
+      }
       formData.append("caption", caption);
 
       const response = await fetch(`${API_BASE_URL}/api/v1/videos/upload`, {
@@ -255,6 +257,7 @@ export default function Home() {
                 onChange={(e) => setPersonaId(e.target.value)}
                 style={{ width: "100%", padding: "10px 12px", borderRadius: "var(--radius-sm)", border: "1px solid var(--border-subtle)", background: "var(--bg-canvas)", color: "var(--text-main)", fontSize: "14px" }}
               >
+                <option value="">No specific audience</option>
                 <option value="1">Gen Z Trendsetters (Ages 14-24)</option>
                 <option value="2">Millennial Techies (Ages 25-40)</option>
                 <option value="3">General Casual Viewers (Ages 18-65)</option>

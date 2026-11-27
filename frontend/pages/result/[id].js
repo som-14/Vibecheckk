@@ -16,6 +16,7 @@ export default function ResultPage() {
   const [error, setError] = useState("");
   const [activeTab, setActiveTab] = useState("overview"); // 'overview' | 'feedback' | 'audience'
   const [searchQuery, setSearchQuery] = useState("");
+  const [showBreakdown, setShowBreakdown] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -27,6 +28,7 @@ export default function ResultPage() {
     }
 
     let isSubscribed = true;
+    let failureCount = 0;
 
     const fetchAnalysis = async () => {
       try {
@@ -44,7 +46,13 @@ export default function ResultPage() {
           return;
         }
 
+        if (response.status === 429) {
+          // Temporarily rate-limited; wait for next poll interval without interrupting user
+          return;
+        }
+
         const data = await response.json();
+        failureCount = 0; // Reset consecutive failures on successful response
 
         if (isSubscribed) {
           if (data.status === "COMPLETED") {
@@ -67,12 +75,17 @@ export default function ResultPage() {
                 console.error("Could not write history:", e);
               }
             }
+          } else if (data.status === "FAILED") {
+            setError(data.error_message || "Video analysis failed. Duration must be between 3 and 180 seconds.");
+            setStatus("FAILED");
           } else {
             setStatus("PROCESSING");
           }
         }
       } catch (err) {
-        if (isSubscribed) {
+        failureCount++;
+        // Only surface network error if multiple consecutive attempts fail
+        if (isSubscribed && failureCount >= 5) {
           setError(err.message || "We encountered an issue checking the analysis.");
         }
       }
@@ -80,9 +93,9 @@ export default function ResultPage() {
 
     fetchAnalysis();
 
-    // Poll every 3 seconds until completed
+    // Poll every 3 seconds until completed or failed
     const intervalId = setInterval(() => {
-      if (status !== "COMPLETED") {
+      if (status !== "COMPLETED" && status !== "FAILED") {
         fetchAnalysis();
       }
     }, 3000);
@@ -107,19 +120,45 @@ export default function ResultPage() {
 
   const verdict = analysis ? getVerdictInfo(analysis.virality_score) : null;
   const topTip = analysis ? getTopTip(analysis.critiques) : null;
-  const fitPercentage = analysis ? Math.round(Number(analysis.audience_fit_score || 0) * 100) : 0;
+  const hasAudienceScore = analysis && analysis.audience_fit_score !== null && analysis.audience_fit_score !== undefined;
+  const fitPercentage = hasAudienceScore ? Math.round(Number(analysis.audience_fit_score) * 100) : 0;
+
+  const extractMetric = (critiques, role, fallback) => {
+    if (!critiques) return fallback;
+    const critique = critiques.find((c) => c.agent_role === role);
+    if (!critique) return fallback;
+    const text = critique.feedback_text;
+    if (role === "Hook Doctor") {
+      const m = text.match(/(\d+\s*scene cut[s]?)/i);
+      return m ? m[1] : fallback;
+    }
+    if (role === "Format Coach") {
+      const m = text.match(/(\d+x\d+[^\.]*)/i);
+      return m ? m[1].replace(/Format (issue|optimal):?\s*/i, "").trim() : fallback;
+    }
+    if (role === "Motion Scout") {
+      const m = text.match(/(measured\s*[\d.]+|level is\s*[\d.]+)/i);
+      return m ? m[1] : fallback;
+    }
+    if (role === "Audio Engineer") {
+      if (text.toLowerCase().includes("missing") || text.toLowerCase().includes("no sound")) return "No audio detected";
+      const m = text.match(/([-]?[\d.]+\s*dB)/i);
+      return m ? m[1] : "Active audio";
+    }
+    return fallback;
+  };
 
   // Filter critiques by user search query in Feedback tab
   const filteredCritiques = (analysis && analysis.critiques)
     ? analysis.critiques.filter((c) => {
-        if (!searchQuery.trim()) return true;
-        const q = searchQuery.toLowerCase();
-        return (
-          c.agent_role.toLowerCase().includes(q) ||
-          c.feedback_text.toLowerCase().includes(q) ||
-          c.priority.toLowerCase().includes(q)
-        );
-      })
+      if (!searchQuery.trim()) return true;
+      const q = searchQuery.toLowerCase();
+      return (
+        c.agent_role.toLowerCase().includes(q) ||
+        c.feedback_text.toLowerCase().includes(q) ||
+        c.priority.toLowerCase().includes(q)
+      );
+    })
     : [];
 
   return (
@@ -221,6 +260,65 @@ export default function ResultPage() {
                   </div>
                 )}
 
+                {/* Expandable "How your video measured up" Section */}
+                <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border-card)", borderRadius: "var(--radius-md)", marginBottom: "20px", overflow: "hidden", boxShadow: "var(--shadow-sm)" }}>
+                  <button
+                    type="button"
+                    onClick={() => setShowBreakdown(!showBreakdown)}
+                    style={{
+                      width: "100%",
+                      padding: "16px 20px",
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      background: "none",
+                      border: "none",
+                      cursor: "pointer",
+                      textAlign: "left"
+                    }}
+                    aria-expanded={showBreakdown}
+                  >
+                    <div>
+                      <div style={{ fontWeight: "600", fontSize: "15px", color: "var(--text-main)" }}>
+                        How your video measured up
+                      </div>
+                      <div style={{ fontSize: "13px", color: "var(--text-muted)", marginTop: "2px" }}>
+                        Real physical measurements vs. platform targets
+                      </div>
+                    </div>
+                    <span style={{ fontSize: "13px", fontWeight: "600", color: "var(--accent)" }}>
+                      {showBreakdown ? "Hide ▲" : "Show details ▼"}
+                    </span>
+                  </button>
+
+                  {showBreakdown && (
+                    <div style={{ padding: "0 20px 20px", borderTop: "1px solid var(--border-card)" }}>
+                      <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginTop: "14px", fontSize: "14px" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", background: "var(--bg-subtle)", borderRadius: "var(--radius-sm)" }}>
+                          <span><strong>Duration:</strong> {analysis.duration_seconds ? `${analysis.duration_seconds}s` : "Measured"}</span>
+                          <span style={{ color: "var(--text-muted)", fontSize: "13px" }}>Target: 7s – 45s</span>
+                        </div>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", background: "var(--bg-subtle)", borderRadius: "var(--radius-sm)" }}>
+                          <span><strong>Format:</strong> {extractMetric(analysis.critiques, "Format Coach", "9:16 vertical")}</span>
+                          <span style={{ color: "var(--text-muted)", fontSize: "13px" }}>Target: 9:16 vertical</span>
+                        </div>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", background: "var(--bg-subtle)", borderRadius: "var(--radius-sm)" }}>
+                          <span><strong>Hook Cuts (first 3s):</strong> {extractMetric(analysis.critiques, "Hook Doctor", "Measured cuts")}</span>
+                          <span style={{ color: "var(--text-muted)", fontSize: "13px" }}>Target: &ge; 2 cuts</span>
+                        </div>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", background: "var(--bg-subtle)", borderRadius: "var(--radius-sm)" }}>
+                          <span><strong>Visual Motion:</strong> {extractMetric(analysis.critiques, "Motion Scout", "Visual dynamics")}</span>
+                          <span style={{ color: "var(--text-muted)", fontSize: "13px" }}>Target: Energetic (&ge; 8.0)</span>
+                        </div>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", background: "var(--bg-subtle)", borderRadius: "var(--radius-sm)" }}>
+                          <span><strong>Audio Track:</strong> {extractMetric(analysis.critiques, "Audio Engineer", "Sound track")}</span>
+                          <span style={{ color: "var(--text-muted)", fontSize: "13px" }}>Target: Clear (-14 to -24 dB)</span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
                 <div style={{ background: "var(--bg-subtle)", border: "1px solid var(--border-card)", borderRadius: "var(--radius-md)", padding: "18px", marginBottom: "20px" }}>
                   <div style={{ fontWeight: "600", fontSize: "15px", marginBottom: "6px" }}>
                     Multi-Agent Critique Summary
@@ -248,6 +346,10 @@ export default function ResultPage() {
 
                 <ScoreOrb score={analysis.virality_score} />
 
+                <p style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "10px", marginBottom: "8px", textAlign: "center", lineHeight: 1.4 }}>
+                  Estimated from your video&apos;s basics (hook, pace, format, audio). Not a prediction.
+                </p>
+
                 {verdict && (
                   <div className={`verdict-chip ${verdict.className}`}>
                     {verdict.label}
@@ -257,7 +359,11 @@ export default function ResultPage() {
                 <div style={{ borderTop: "1px solid var(--border-card)", marginTop: "20px", paddingTop: "16px", textAlign: "left" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: "14px", marginBottom: "8px" }}>
                     <span style={{ color: "var(--text-muted)" }}>Audience fit</span>
-                    <span style={{ fontWeight: "600" }}>{fitPercentage}%</span>
+                    {hasAudienceScore ? (
+                      <span style={{ fontWeight: "600" }}>{fitPercentage}%</span>
+                    ) : (
+                      <span style={{ color: "var(--text-muted)", fontStyle: "italic", fontSize: "13px" }}>None chosen</span>
+                    )}
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: "14px" }}>
                     <span style={{ color: "var(--text-muted)" }}>Critiques</span>
@@ -308,18 +414,28 @@ export default function ResultPage() {
                   Audience Alignment Fit
                 </h3>
 
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-                  <span style={{ fontSize: "15px", color: "var(--text-main)" }}>Estimated Fit Score</span>
-                  <span style={{ fontSize: "18px", fontWeight: "600", color: "var(--accent)" }}>{fitPercentage}%</span>
-                </div>
+                {!hasAudienceScore ? (
+                  <div style={{ padding: "16px 18px", background: "var(--bg-subtle)", borderRadius: "var(--radius-sm)", border: "1px dashed var(--border-subtle)" }}>
+                    <p style={{ fontSize: "15px", color: "var(--text-muted)", lineHeight: 1.5, margin: 0 }}>
+                      No target audience chosen. Pick one before upload to see audience fit.
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+                      <span style={{ fontSize: "15px", color: "var(--text-main)" }}>Estimated Fit Score</span>
+                      <span style={{ fontSize: "18px", fontWeight: "600", color: "var(--accent)" }}>{fitPercentage}%</span>
+                    </div>
 
-                <div style={{ width: "100%", height: "12px", background: "var(--bg-input)", borderRadius: "var(--radius-full)", overflow: "hidden", marginBottom: "16px" }} role="progressbar" aria-valuenow={fitPercentage} aria-valuemin={0} aria-valuemax={100}>
-                  <div style={{ width: `${fitPercentage}%`, height: "100%", background: "var(--accent-gradient)", borderRadius: "var(--radius-full)", transition: "width 0.4s ease" }} />
-                </div>
+                    <div style={{ width: "100%", height: "12px", background: "var(--bg-input)", borderRadius: "var(--radius-full)", overflow: "hidden", marginBottom: "16px" }} role="progressbar" aria-valuenow={fitPercentage} aria-valuemin={0} aria-valuemax={100}>
+                      <div style={{ width: `${fitPercentage}%`, height: "100%", background: "var(--accent-gradient)", borderRadius: "var(--radius-full)", transition: "width 0.4s ease" }} />
+                    </div>
 
-                <p style={{ fontSize: "15px", color: "var(--text-muted)", lineHeight: 1.5, margin: 0 }}>
-                  Your video demonstrates an estimated {fitPercentage}% demographic and tone alignment with your selected target audience persona.
-                </p>
+                    <p style={{ fontSize: "15px", color: "var(--text-muted)", lineHeight: 1.5, margin: 0 }}>
+                      Your video demonstrates an estimated {fitPercentage}% demographic and tone alignment with your selected target audience persona.
+                    </p>
+                  </>
+                )}
               </div>
             </div>
           )}
